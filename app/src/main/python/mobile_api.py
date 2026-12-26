@@ -47,8 +47,13 @@ def teachers_json() -> str:
             {
                 "id": teacher.id,
                 "name": teacher.name,
-                "model": teacher.model if teacher.configured else "",
-                "status": "configured" if teacher.configured else "not_configured",
+                "model": teacher.model,
+                "base_url": teacher.base_url,
+                "status": (
+                    "configured" if teacher.configured
+                    else "needs_key" if teacher.base_url and teacher.model
+                    else "needs_endpoint"
+                ),
             }
             for teacher in backend.load_teachers()
         ]
