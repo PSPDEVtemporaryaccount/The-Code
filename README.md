@@ -1,81 +1,79 @@
 # THE CODE
 
-THE CODE is an open-source coding AI project. Its first student candidate is **Code-1**, based on `Qwen/Qwen2.5-Coder-1.5B-Instruct`. The project combines teacher-model data collection, human review and a separate GPU-based fine-tuning workflow.
+THE CODE is a coding-AI project built around a student model named **Code-1**. Five external teacher models can provide programming examples; examples are reviewed before they enter the training dataset.
 
-## Android application
+## Android app
 
-The Android project is in `app/` and uses:
+- Package: `org.thecode.ai`
+- Native UI: Kotlin + Jetpack Compose
+- Embedded Python: Chaquopy / Python 3.13
+- Minimum Android: API 24
+- App version: 0.1.0 Alpha
 
-- Application ID: `org.thecode.ai`
-- Native interface: Kotlin + Jetpack Compose
-- Embedded Python runtime: Chaquopy
-- Python runtime: 3.13
-- Minimum Android version: API 24
-- Current Android target: arm64 devices and x86_64 emulators
+The navigation drawer contains **Accueil**, **Entraînement**, **Agents** and **Paramètres**.
 
-The app has a navigation drawer with **Accueil**, **Entraînement**, **Agents** and **Paramètres**. The embedded Python bridge currently initializes the backend and reads teacher/dataset status. Teacher configuration, collection controls and approval actions in the native interface are still being completed; do not treat the current alpha screen as a finished training console.
+### Teacher workflow
+
+The **Entraînement** screen supports five teacher adapters:
+
+1. Qwen
+2. DeepSeek
+3. StarCoder
+4. NVIDIA Nemotron
+5. Gemini
+
+For each teacher, enter an HTTPS OpenAI-compatible Chat Completions base URL, the provider's model identifier and an API key if required. The app saves the credentials encrypted using Android Keystore and restores them into the embedded Python process at startup. The app never writes API keys into the Git repository.
+
+Use **Tester** to send a small test request. A configured status only means settings were saved; a successful test is needed to verify that the endpoint actually works.
+
+Enter a programming prompt and select **Interroger les enseignants**. THE CODE sends it to all configured teachers concurrently. Responses are saved in the private app dataset and displayed for human review. Only select **Approuver pour entraîner Code-1** after checking a response. Approval adds it to `approved.jsonl`; it does not immediately update model weights.
+
+Only use provider accounts and credentials that you are authorized to use. Some providers require an adult-managed account or have age-related terms; follow those requirements.
+
+### What “teaching” means here
+
+The Android app collects teacher outputs and prepares a curated dataset. The student model does not learn live or change its weights after each answer. Fine-tuning is a separate operation run on a compatible cloud GPU using `training/train_lora.py`. The current training script is an initial LoRA baseline and still needs proper held-out evaluation and dataset-quality checks.
 
 ## Build the APK
 
-Every push changing the Android project triggers the GitHub Actions workflow **Build THE CODE APK**. You can also start it manually from the Actions tab with **Build THE CODE APK → Run workflow**.
+GitHub Actions runs **Build THE CODE APK** when Android app files change. It can also be started manually from the Actions tab.
 
-When the workflow succeeds, download the artifact named `the-code-debug-apk`. It contains the debug APK:
+After a successful run, download the artifact named `the-code-debug-apk`. It contains `app/build/outputs/apk/debug/app-debug.apk`. This is a debug build for testing, not a signed public release.
 
-`app/build/outputs/apk/debug/app-debug.apk`
+## Python backend and dashboard
 
-The debug APK is for testing, not a signed public release.
-
-## Python backend
-
-The backend uses only Python's standard library. The local dashboard server can be started with:
+The original standard-library backend and web dashboard remain in `backend/` and `dashboard/`. To run the standalone local dashboard:
 
 ```bash
 python backend/run_android.py
 ```
 
-It serves the dashboard on `http://127.0.0.1:8000/`. Keep this prototype bound to localhost. Do not expose it to the public internet before authentication, rate limiting and deployment security are added.
+It listens on `127.0.0.1:8000`. Keep it local; do not expose it publicly without authentication and deployment hardening.
 
-Teacher adapters support Qwen, DeepSeek, StarCoder, NVIDIA Nemotron and Gemini through configurable OpenAI-compatible chat-completion endpoints. A teacher is considered configured only when its base URL and model are present; that does not prove a successful live connection.
+## Fine-tuning
 
-## Collect and approve examples
-
-The backend exposes:
-
-- `GET /api/health`
-- `GET /api/teachers`
-- `GET /api/dataset/stats`
-- `GET /api/events` (Server-Sent Events)
-- `POST /api/collect`
-- `POST /api/approve`
-
-Teacher responses are saved in `data/inbox.jsonl`. Only manually reviewed examples should be approved into `data/approved.jsonl`. Automated code execution, security review, deduplication and benchmark scoring are not implemented yet.
-
-Configure providers using the variables documented in [config/teachers.example.env](config/teachers.example.env). Never commit API keys. Only use providers, model versions and datasets whose terms and licenses permit the intended use.
-
-## Fine-tune Code-1 on a cloud GPU
-
-Install the dependencies in a CUDA GPU environment:
+The student candidate is `Qwen/Qwen2.5-Coder-1.5B-Instruct`. Install `training/requirements.txt` in a CUDA cloud environment, then run:
 
 ```bash
-pip install -r training/requirements.txt
 python training/train_lora.py --epochs 1 --max-length 2048
 ```
 
-The script refuses to run without CUDA. It trains a LoRA adapter from the approved dataset and saves it under `models/Code-1-lora`. This is an initial baseline, not a production training pipeline. The adapter still needs held-out evaluation, regression tests, safety checks and a model card before release.
+The script refuses to run without CUDA and reads only manually approved examples from `data/approved.jsonl`. No trained Code-1 weights are included yet.
 
 ## Current limitations
 
-- No teacher is connected by default.
-- Teacher connectivity is only proven after a real request succeeds.
-- Native Android teacher settings and collection/review controls are still in development.
-- The fine-tuning workflow has not yet been run on a cloud GPU; no trained Code-1 weights are included.
-- GPT-6 contributions from ChatGPT are manual examples prepared during conversations, not a live API connection or background training process.
+- Teacher providers may expose different endpoint formats; the adapter currently expects OpenAI-compatible `/chat/completions`.
+- A successful test request is required to verify each configured provider.
+- The app currently sends one prompt to every configured teacher; per-teacher selection and richer task templates are future improvements.
+- Human review is required. Automated code execution, security analysis, deduplication and benchmark scoring are not implemented yet.
+- Fine-tuning has not yet been run on a cloud GPU.
+- ChatGPT is not a live teacher API connection. Any examples prepared with ChatGPT must be manually added through an appropriate workflow and used consistently with applicable terms.
 
-## Development principles
+## Principles
 
-- Never label simulated events as real training.
-- Preserve teacher/model provenance for every example.
-- Review outputs before adding them to training data.
-- Respect model licenses, provider terms and dataset rights.
-- Keep secrets, raw datasets and model weights out of Git.
-- Evaluate on held-out tasks before claiming a capability improvement.
+- Do not label mock output as real model training.
+- Preserve teacher and model provenance.
+- Review outputs before training.
+- Respect provider terms, model licenses and dataset rights.
+- Keep secrets, private datasets and model weights out of Git.
+- Evaluate Code-1 on held-out tasks before claiming improvement.
