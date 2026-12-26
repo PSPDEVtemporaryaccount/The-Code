@@ -15,9 +15,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import com.chaquo.python.Python
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.io.File
 
@@ -39,6 +41,7 @@ private data class TrainingStats(val collected: Int = 0, val approved: Int = 0)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TheCodeApp() {
+    val context = LocalContext.current
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var page by remember { mutableStateOf("Accueil") }
@@ -51,9 +54,7 @@ private fun TheCodeApp() {
             val result = withContext(Dispatchers.IO) {
                 val py = Python.getInstance()
                 val module = py.getModule("mobile_api")
-                module.callAttr("initialize", File(
-                    androidx.compose.ui.platform.LocalContext.current.filesDir, "thecode"
-                ).absolutePath).toString()
+                module.callAttr("initialize", File(context.filesDir, "thecode").absolutePath).toString()
             }
             val health = JSONObject(result)
             engineStatus = if (health.optBoolean("ok")) "Moteur Python prêt" else "Moteur indisponible"
