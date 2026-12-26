@@ -6,3 +6,8 @@ __pycache__/
 data/*.jsonl
 models/
 outputs/
+
+# Android / Gradle
+.gradle/
+local.properties
+**/build/
