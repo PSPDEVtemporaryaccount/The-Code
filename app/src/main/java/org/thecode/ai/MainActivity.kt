@@ -572,6 +572,13 @@ private fun TrainingPage(
                 if (teacher.model.isNotBlank()) {
                     Text(teacher.model, color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
+                if (teacher.id == "starcoder") {
+                    Text(
+                        "StarCoder2 n'a pas de fournisseur d'inférence hébergé prêt à l'emploi : il faut fournir un serveur compatible.",
+                        color = Muted,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { onConfigure(teacher) }, enabled = !busy) {
                         Icon(Icons.Default.Tune, contentDescription = null)
