@@ -1,104 +1,74 @@
 # THE CODE
 
-An open-source coding AI project. The first student candidate is **Code-1**, initialized from `Qwen/Qwen2.5-Coder-1.5B-Instruct` (1.54B parameters, Apache-2.0 according to its model card).
+THE CODE is an open-source coding AI project. Its first student candidate is **Code-1**, based on `Qwen/Qwen2.5-Coder-1.5B-Instruct`. The project combines teacher-model data collection, human review and a separate GPU-based fine-tuning workflow.
 
-## Training Control Room
+## Android application
 
-The dashboard is served by the backend at `http://127.0.0.1:8000/`. It now reads live server events and can submit a programming task to configured teacher endpoints. It does not invent activity when the backend is offline.
+The Android project is in `app/` and uses:
 
-## Current implementation
+- Application ID: `org.thecode.ai`
+- Native interface: Kotlin + Jetpack Compose
+- Embedded Python runtime: Chaquopy
+- Python runtime: 3.13
+- Minimum Android version: API 24
+- Current Android target: arm64 devices and x86_64 emulators
 
-- **Backend:** FastAPI server, health/status endpoints and Server-Sent Events.
-- **Teacher adapters:** Qwen, DeepSeek, StarCoder, NVIDIA Nemotron and Gemini through configurable OpenAI-compatible chat-completion endpoints.
-- **Collection:** `POST /api/collect` sends the same programming task to configured teachers in parallel and stores their answers in `data/inbox.jsonl`.
-- **Human review:** the dashboard can approve an individual answer. Approved examples are stored in `data/approved.jsonl`.
-- **Student training:** a GPU-only LoRA fine-tuning script uses the approved examples and saves an adapter under `models/Code-1-lora`.
+The app has a navigation drawer with **Accueil**, **Entraînement**, **Agents** and **Paramètres**. The embedded Python bridge currently initializes the backend and reads teacher/dataset status. Teacher configuration, collection controls and approval actions in the native interface are still being completed; do not treat the current alpha screen as a finished training console.
 
-A teacher marked **configured** only has endpoint settings present. It is not marked as successfully tested until it actually answers a request. No API credentials are included in this repository.
+## Build the APK
 
-## Run the backend
+Every push changing the Android project triggers the GitHub Actions workflow **Build THE CODE APK**. You can also start it manually from the Actions tab with **Build THE CODE APK → Run workflow**.
 
-Python 3.10+ is recommended.
+When the workflow succeeds, download the artifact named `the-code-debug-apk`. It contains the debug APK:
 
-```bash
-python -m venv .venv
-```
+`app/build/outputs/apk/debug/app-debug.apk`
 
-Activate the environment, then install the backend dependencies:
+The debug APK is for testing, not a signed public release.
 
-```bash
-pip install -r backend/requirements.txt
-cd backend
-uvicorn app:app --host 127.0.0.1 --port 8000
-```
+## Python backend
 
-Open `http://127.0.0.1:8000/`. Keep the server bound to localhost. **Do not expose this first prototype to the public internet**: authentication, rate limiting and deployment security still need to be added.
-
-## Configure teacher models
-
-Set the following environment variables on the machine running the backend. The base URL must be an OpenAI-compatible API base, usually ending in `/v1`; the adapter appends `/chat/completions`.
-
-Example for one locally hosted Qwen teacher:
+The backend uses only Python's standard library. The local dashboard server can be started with:
 
 ```bash
-export TEACHER_QWEN_BASE_URL="http://127.0.0.1:8001/v1"
-export TEACHER_QWEN_MODEL="Qwen/Qwen2.5-Coder-7B-Instruct"
-export TEACHER_QWEN_API_KEY=""
+python backend/run_android.py
 ```
 
-The same pattern applies to:
+It serves the dashboard on `http://127.0.0.1:8000/`. Keep this prototype bound to localhost. Do not expose it to the public internet before authentication, rate limiting and deployment security are added.
 
-- `TEACHER_DEEPSEEK_BASE_URL`, `TEACHER_DEEPSEEK_MODEL`, `TEACHER_DEEPSEEK_API_KEY`
-- `TEACHER_STARCODER_BASE_URL`, `TEACHER_STARCODER_MODEL`, `TEACHER_STARCODER_API_KEY`
-- `TEACHER_NEMOTRON_BASE_URL`, `TEACHER_NEMOTRON_MODEL`, `TEACHER_NEMOTRON_API_KEY`
-- `TEACHER_GEMINI_BASE_URL`, `TEACHER_GEMINI_MODEL`, `TEACHER_GEMINI_API_KEY`
-
-Only configure providers and model versions whose licenses and terms permit the intended use. The Gemini adapter also requires an endpoint that supports the OpenAI-compatible chat-completions format. Keep keys in the host's secret manager or environment; never commit them or paste them into public issues.
-
-See [config/teachers.example.env](config/teachers.example.env) for the full variable list.
+Teacher adapters support Qwen, DeepSeek, StarCoder, NVIDIA Nemotron and Gemini through configurable OpenAI-compatible chat-completion endpoints. A teacher is considered configured only when its base URL and model are present; that does not prove a successful live connection.
 
 ## Collect and approve examples
 
-1. Configure at least one teacher endpoint and restart the backend.
-2. Open the dashboard and submit a programming task.
-3. Inspect each returned answer; the dashboard does not approve answers automatically.
-4. Click **Approuver cet exemple** only for answers that have been reviewed. The current review is manual; automated code execution, security review, deduplication and benchmark scoring are not implemented yet.
+The backend exposes:
 
-Raw teacher answers are stored locally in `data/inbox.jsonl`; approved examples go to `data/approved.jsonl`. These data files are git-ignored.
+- `GET /api/health`
+- `GET /api/teachers`
+- `GET /api/dataset/stats`
+- `GET /api/events` (Server-Sent Events)
+- `POST /api/collect`
+- `POST /api/approve`
 
-## Fine-tune Code-1 in a cloud GPU environment
+Teacher responses are saved in `data/inbox.jsonl`. Only manually reviewed examples should be approved into `data/approved.jsonl`. Automated code execution, security review, deduplication and benchmark scoring are not implemented yet.
 
-Install the training dependencies in the GPU environment:
+Configure providers using the variables documented in [config/teachers.example.env](config/teachers.example.env). Never commit API keys. Only use providers, model versions and datasets whose terms and licenses permit the intended use.
+
+## Fine-tune Code-1 on a cloud GPU
+
+Install the dependencies in a CUDA GPU environment:
 
 ```bash
 pip install -r training/requirements.txt
-```
-
-Then run:
-
-```bash
 python training/train_lora.py --epochs 1 --max-length 2048
 ```
 
-The script refuses to start without a CUDA GPU. It uses the approved dataset only and saves a LoRA adapter to `models/Code-1-lora`. This is a first training baseline, not a finished production trainer. The resulting adapter still needs held-out evaluation, regression tests, safety checks and a documented model card before it can be called a release.
-
-## Planned architecture
-
-- `backend/`: API, events and teacher connectors
-- `core/`: local inference runtime and model loading
-- `agents/`: coder, reviewer, tester, designer, debugger and chat agent
-- `training/`: dataset curation, fine-tuning and evaluation
-- `mixer/`: teacher comparison and selection
-- `dashboard/`: live training control room
-- `data/`: local-only teacher responses and approved examples
-- `models/`: local model checkpoints and adapters
+The script refuses to run without CUDA. It trains a LoRA adapter from the approved dataset and saves it under `models/Code-1-lora`. This is an initial baseline, not a production training pipeline. The adapter still needs held-out evaluation, regression tests, safety checks and a model card before release.
 
 ## Current limitations
 
-- No teacher is connected by default; provider endpoints and credentials must be configured by the account owner.
-- Teacher connectivity is only proven after a real collection request succeeds.
-- Responses are collected, but automatic execution of generated code and automatic quality scoring are not implemented.
-- Fine-tuning has not been run yet. No Code-1 weights or adapter are included in this repository.
+- No teacher is connected by default.
+- Teacher connectivity is only proven after a real request succeeds.
+- Native Android teacher settings and collection/review controls are still in development.
+- The fine-tuning workflow has not yet been run on a cloud GPU; no trained Code-1 weights are included.
 - GPT-6 contributions from ChatGPT are manual examples prepared during conversations, not a live API connection or background training process.
 
 ## Development principles
