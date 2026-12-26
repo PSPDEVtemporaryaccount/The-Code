@@ -19,7 +19,10 @@ class Teacher:
 
     @property
     def configured(self) -> bool:
-        return bool(self.base_url and self.model)
+        # Hosted providers require their own API key. A self-hosted StarCoder
+        # endpoint may be configured without authentication.
+        credentials_ok = bool(self.api_key) or self.id == "starcoder"
+        return bool(self.base_url and self.model and credentials_ok)
 
     def complete(self, prompt: str, max_tokens: int = 1200) -> str:
         if not self.configured:
@@ -68,22 +71,35 @@ class Teacher:
 
 
 def load_teachers() -> list[Teacher]:
+    # Public endpoints and model IDs are prefilled. No provider is considered
+    # configured until the required credentials (or a self-hosted StarCoder
+    # endpoint) are supplied. These defaults are not connection guarantees.
     definitions = [
-        ("qwen", "Qwen", "Qwen"),
-        ("deepseek", "DeepSeek", "DeepSeek"),
-        ("starcoder", "StarCoder", "StarCoder"),
-        ("nemotron", "NVIDIA Nemotron", "Nemotron"),
-        ("gemini", "Gemini", "Gemini"),
+        ("qwen", "Qwen", "Qwen",
+         "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+         "qwen3-coder-plus"),
+        ("deepseek", "DeepSeek", "DeepSeek",
+         "https://api.deepseek.com",
+         "deepseek-v4-flash"),
+        ("starcoder", "StarCoder", "StarCoder",
+         "",
+         "bigcode/starcoder2-15b-instruct-v0.1"),
+        ("nemotron", "NVIDIA Nemotron", "Nemotron",
+         "https://integrate.api.nvidia.com/v1",
+         "nvidia/nemotron-3.5-lightning-30b-a3b"),
+        ("gemini", "Gemini", "Gemini",
+         "https://generativelanguage.googleapis.com/v1beta/openai",
+         "gemini-flash-latest"),
     ]
     teachers = []
-    for key, name, dashboard_name in definitions:
+    for key, name, dashboard_name, default_url, default_model in definitions:
         prefix = "TEACHER_" + key.upper()
         teachers.append(Teacher(
             id=key,
             name=name,
             dashboard_name=dashboard_name,
-            base_url=os.getenv(prefix + "_BASE_URL", "").strip(),
-            model=os.getenv(prefix + "_MODEL", "").strip(),
+            base_url=os.getenv(prefix + "_BASE_URL", default_url).strip(),
+            model=os.getenv(prefix + "_MODEL", default_model).strip(),
             api_key=os.getenv(prefix + "_API_KEY", "").strip(),
         ))
     return teachers
