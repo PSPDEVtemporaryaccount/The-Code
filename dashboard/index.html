@@ -93,7 +93,7 @@ textarea{width:100%;margin-top:8px;resize:vertical;min-height:100px;padding:12px
   $('.footer span:last-child').textContent=ok?'Événements réels du serveur.':'Lance le backend pour connecter les enseignants.';
  }
  async function stats(){
-  try{const r=await fetch('/api/dataset/stats');if(!r.ok)return;const d=await r.json();$('#samples').textContent=Number(d.pending||0).toLocaleString('fr-FR');$('#valid').textContent=Number(d.approved||0).toLocaleString('fr-FR');}catch(_){}
+  try{const r=await fetch('/api/dataset/stats');if(!r.ok)return;const d=await r.json();$('#samples').textContent=Number(d.collected||0).toLocaleString('fr-FR');$('#valid').textContent=Number(d.approved||0).toLocaleString('fr-FR');}catch(_){}
  }
  async function init(){
   try{
