@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, AsyncIterator
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from teachers import Teacher, load_teachers
@@ -20,6 +20,11 @@ INBOX_FILE = DATA_DIR / "inbox.jsonl"
 APPROVED_FILE = DATA_DIR / "approved.jsonl"
 
 app = FastAPI(title="THE CODE Training API", version="0.1.0")
+
+
+@app.get("/", include_in_schema=False)
+async def dashboard() -> FileResponse:
+    return FileResponse(ROOT / "dashboard" / "index.html")
 subscribers: set[asyncio.Queue[dict[str, Any]]] = set()
 
 
