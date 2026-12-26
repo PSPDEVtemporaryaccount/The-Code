@@ -49,6 +49,7 @@ private data class TeacherInfo(
     val id: String,
     val name: String,
     val model: String,
+    val baseUrl: String,
     val status: String
 )
 
@@ -363,7 +364,7 @@ private fun TheCodeApp() {
                             editingTeacher = TeacherConfig(
                                 id = teacher.id,
                                 name = teacher.name,
-                                baseUrl = saved?.baseUrl ?: "",
+                                baseUrl = saved?.baseUrl ?: teacher.baseUrl,
                                 model = saved?.model ?: teacher.model,
                                 apiKey = saved?.apiKey ?: ""
                             )
@@ -451,6 +452,7 @@ private suspend fun refreshPythonData(): Triple<TrainingStats, List<TeacherInfo>
                             id = item.optString("id"),
                             name = item.optString("name"),
                             model = item.optString("model"),
+                            baseUrl = item.optString("base_url"),
                             status = item.optString("status")
                         )
                     )
@@ -494,7 +496,7 @@ private fun HomePage(status: String, stats: TrainingStats, configuredCount: Int)
     }
     InfoCard("Enseignants connectés/configurés", "$configuredCount / 5", Icons.Default.School)
     Text(
-        "Les réponses sont examinées avant d'être ajoutées au dataset. Le fine-tuning se fera sur un GPU cloud.",
+        "Les modèles et adresses API sont préremplis quand un service hébergé existe. Les clés restent à fournir, puis chaque connexion doit être testée. StarCoder nécessite un endpoint hébergé séparément.",
         color = Muted,
         style = MaterialTheme.typography.bodyMedium
     )
@@ -558,7 +560,11 @@ private fun TrainingPage(
                 ) {
                     Text(teacher.name, color = Color.White, fontWeight = FontWeight.SemiBold)
                     Text(
-                        if (teacher.status == "configured") "CONFIGURÉ" else "À CONFIGURER",
+                        when (teacher.status) {
+                            "configured" -> "CONFIGURÉ · À TESTER"
+                            "needs_key" -> "CLÉ API À AJOUTER"
+                            else -> "ENDPOINT À CHOISIR"
+                        },
                         color = if (teacher.status == "configured") Cyan else Muted,
                         style = MaterialTheme.typography.labelSmall
                     )
@@ -617,7 +623,7 @@ private fun TrainingPage(
 
     Text("Réponses à examiner", color = Color.White, fontWeight = FontWeight.SemiBold)
     if (records.isEmpty()) {
-        Text("Aucune réponse en attente. Configure au moins un enseignant, puis lance une leçon.", color = Muted)
+        Text("Aucune réponse en attente. Ajoute les clés API requises, teste les enseignants, puis lance une leçon.", color = Muted)
     } else {
         records.asReversed().forEach { record ->
             Card(
