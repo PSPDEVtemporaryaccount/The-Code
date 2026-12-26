@@ -243,4 +243,4 @@ async def dataset_stats() -> dict[str, int]:
         with path.open("r", encoding="utf-8") as handle:
             return sum(1 for line in handle if line.strip())
 
-    return {"pending": count_lines(INBOX_FILE), "approved": count_lines(APPROVED_FILE)}
+    return {"collected": count_lines(INBOX_FILE), "approved": count_lines(APPROVED_FILE)}
